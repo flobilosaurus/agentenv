@@ -63,6 +63,22 @@ agentenv run pi install git:github.com/jonjonrankin/pi-caveman
 
 ## Install
 
+### Nix
+
+Install into your Nix profile:
+
+```sh
+nix profile install github:flobilosaurus/agentenv
+```
+
+Or run without installing:
+
+```sh
+nix run github:flobilosaurus/agentenv -- --version
+```
+
+### Install script
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/flobilosaurus/agent-env/main/install.sh | sh
 ```

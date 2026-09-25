@@ -7,6 +7,24 @@ on:
   workflow_dispatch:
 
 jobs:
+  nix:
+    name: Nix build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3.22.5
+
+      - name: Check flake
+        run: nix flake check --print-build-logs
+
   test:
     name: Test + e2e (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
