@@ -83,6 +83,62 @@ func TestRunSkipsWrapperBinAndPropagatesExit(t *testing.T) {
 	}
 }
 
+func TestRunResolvesMiseShimWithoutReenteringWrapper(t *testing.T) {
+	bin := buildAgentenv(t)
+	for _, tc := range []struct {
+		name, target, want string
+	}{
+		{"inactive", "missing", "fallback"},
+		{"active", "active", "mise environment preserved"},
+		{"wrapper alias", "alias", "fallback"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, data, project := t.TempDir(), t.TempDir(), t.TempDir()
+			wrap := filepath.Join(data, "bin")
+			home := filepath.Join(data, "profiles", "p", "home")
+			shims, realBin := t.TempDir(), t.TempDir()
+			if err := os.MkdirAll(wrap, 0755); err != nil {
+				t.Fatal(err)
+			}
+			writeConfig(t, cfg, project, "p")
+			wrapper := fakeAgent(t, wrap, "pi", "#!/bin/sh\n"+
+				"[ -z \"$SHIM_ENTERED\" ] || exit 88\n"+
+				"exec \""+bin+"\" run pi \"$@\"\n")
+			fakeAgent(t, realBin, "pi", "#!/bin/sh\nprintf 'fallback\\n'\n")
+
+			mise := fakeAgent(t, t.TempDir(), "mise", `#!/bin/sh
+case "${0##*/}" in
+  mise)
+    [ "$1" = which ] && [ "$HOME" = "$EXPECTED_HOME" ] && [ -x "$MISE_TARGET" ] || exit 1
+    printf '%s\n' "$MISE_TARGET"
+    ;;
+  pi)
+    export SHIM_ENTERED=1 MISE_VALUE='mise environment preserved'
+    if [ -x "$MISE_TARGET" ]; then exec "$MISE_TARGET" "$@"; fi
+    exec "$AGENTENV_HOME/bin/pi" "$@"
+    ;;
+esac
+`)
+			if err := os.Symlink(mise, filepath.Join(shims, "pi")); err != nil {
+				t.Fatal(err)
+			}
+			targets := t.TempDir()
+			fakeAgent(t, targets, "active", "#!/bin/sh\nprintf '%s\\n' \"$MISE_VALUE\"\n")
+			if err := os.Symlink(wrapper, filepath.Join(targets, "alias")); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(wrapper, "--version")
+			cmd.Dir = project
+			cmd.Env = append(baseEnv(cfg, data, strings.Join([]string{wrap, shims, realBin}, string(os.PathListSeparator))),
+				"MISE_TARGET="+filepath.Join(targets, tc.target), "EXPECTED_HOME="+home)
+			out, err := cmd.CombinedOutput()
+			if err != nil || !strings.HasSuffix(string(out), tc.want+"\n") {
+				t.Fatalf("expected %q, got %v\n%s", tc.want, err, out)
+			}
+		})
+	}
+}
+
 func TestRunUnmappedNonInteractiveFails(t *testing.T) {
 	bin := buildAgentenv(t)
 	cfg := t.TempDir()

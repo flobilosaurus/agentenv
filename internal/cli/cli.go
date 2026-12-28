@@ -200,16 +200,7 @@ func (a App) run(args []string) int {
 		fmt.Fprintln(a.Err, "agentenv: profile home:", err)
 		return 1
 	}
-	real, err := runner.LookupAgent(agent, p.BinDir())
-	if err != nil {
-		fmt.Fprintln(a.Err, "agentenv:", err)
-		return 127
-	}
-	termWidth := terminalWidth(a.Out)
-	fmt.Fprintln(a.Out, tui.BannerWithWidth(profile, agent, termWidth))
-	if termWidth > 0 {
-		time.Sleep(launchBannerDelay)
-	}
+
 	extraEnv := map[string]string{
 		"AGENTENV_CONFIG_HOME": p.ConfigHome,
 		"AGENTENV_HOME":        p.DataRoot,
@@ -222,6 +213,16 @@ func (a App) run(args []string) int {
 	}
 	for key, value := range runEnv {
 		extraEnv[key] = value
+	}
+	real, err := runner.LookupAgentForHome(agent, p.BinDir(), home, extraEnv)
+	if err != nil {
+		fmt.Fprintln(a.Err, "agentenv:", err)
+		return 127
+	}
+	termWidth := terminalWidth(a.Out)
+	fmt.Fprintln(a.Out, tui.BannerWithWidth(profile, agent, termWidth))
+	if termWidth > 0 {
+		time.Sleep(launchBannerDelay)
 	}
 	return runner.RunAgentWithEnv(real, pass, home, extraEnv, runner.IO{Stdin: a.In, Stdout: a.Out, Stderr: a.Err})
 }

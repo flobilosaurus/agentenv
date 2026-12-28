@@ -111,7 +111,7 @@ agentenv doctor [agent]
 
 ### `run`
 
-`run` is agent-agnostic. It resolves the real executable from `PATH` while skipping the agentenv wrapper bin directory to avoid recursion.
+`run` is agent-agnostic. It resolves the real executable from `PATH` while skipping the agentenv wrapper bin directory to avoid recursion. For symlink-based mise shims, it checks that mise can resolve an active tool in the profile environment before launching the shim. If not, it continues searching `PATH`.
 
 On first use in an unmapped project, it opens a terminal profile selector/creator and stores the local project-to-profile mapping. When creating a profile, you can optionally import supported agent files from your original `HOME` or an existing agentenv profile.
 
